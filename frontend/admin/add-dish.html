@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Add Dish</title>
+    <link rel="stylesheet" href="../assets/css/style.css">
+</head>
+<body>
+    <header>
+        <div class="logo">
+            <img src="assets/images/logo.png" alt="Restaurant Logo">
+        </div>
+    </header>
+
+    <main>
+        <h1>Add New Dish</h1>
+        <form id="dish-form">
+            <input type="text" id="dish-name" placeholder="Dish Name" required>
+            <textarea id="dish-description" placeholder="Description" required></textarea>
+            <input type="number" id="dish-price" placeholder="Price" required>
+            <input type="file" id="dish-image" accept="image/*">
+            <button type="submit">Add Dish</button>
+        </form>
+        <p>Cancel? <a href="admin.html">Back to Dashboard</a></p>
+    </main>
+
+    <footer>
+        <p>&copy; 2024 Our Restaurant. All rights reserved.</p>
+    </footer>
+
+    <script src="../js/admin.js"></script>
+</body>
+</html>
