@@ -1,9 +1,11 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Cart Page</title>
+    <title>Shopping Cart</title>
+
     <style>
         body {
             font-family: Arial, sans-serif;
@@ -11,37 +13,46 @@
             margin: 0;
             padding: 0;
         }
+
         .container {
             width: 80%;
-            margin: 0 auto;
+            margin: 30px auto;
             padding: 20px;
             background-color: white;
             border-radius: 5px;
             box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
         }
+
         h1 {
             text-align: center;
             color: #333;
         }
+
         table {
             width: 100%;
             border-collapse: collapse;
             margin: 20px 0;
         }
+
         th, td {
             padding: 12px;
             border: 1px solid #ddd;
             text-align: left;
         }
+
         th {
             background-color: #f2f2f2;
         }
+
         .quantity {
             width: 60px;
+            padding: 5px;
         }
+
         .total {
             font-weight: bold;
         }
+
         .btn {
             display: inline-block;
             padding: 10px 20px;
@@ -52,125 +63,219 @@
             border-radius: 5px;
             cursor: pointer;
             margin: 10px 0;
+            border: none;
         }
+
         .btn:hover {
             background-color: #45a049;
         }
+
         .delete-btn {
             background-color: #e74c3c;
             border: none;
             color: white;
-            padding: 5px 10px;
+            padding: 7px 12px;
             cursor: pointer;
             border-radius: 5px;
         }
+
         .delete-btn:hover {
             background-color: #c0392b;
         }
+
+        .empty-message {
+            text-align: center;
+            padding: 20px;
+        }
+
+        @media (max-width: 600px) {
+            .container {
+                width: 95%;
+                box-sizing: border-box;
+            }
+
+            th, td {
+                padding: 7px;
+                font-size: 13px;
+            }
+        }
     </style>
 </head>
+
 <body>
-    <div class="container">
-        <h1>Shopping Cart</h1>
-        <table>
-            <thead>
-                <tr>
-                    <th>Item</th>
-                    <th>Quantity</th>
-                    <th>Price</th>
-                    <th>Total</th>
-                    <th>Actions</th>
-                </tr>
-            </thead>
-            <tbody id="cart-items">
-                <!-- Cart items will be dynamically added here -->
-            </tbody>
-        </table>
-        <div class="total">
-            <p id="grand-total">Grand Total: $0.00</p>
-        </div>
-        <a href="#" class="btn" id="proceed-to-checkout">Proceed to Checkout</a>
+
+<div class="container">
+
+    <h1>Shopping Cart</h1>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Item</th>
+                <th>Quantity</th>
+                <th>Price</th>
+                <th>Total</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+
+        <tbody id="cart-items"></tbody>
+    </table>
+
+    <div class="total">
+        <p id="grand-total">Grand Total: $0.00</p>
     </div>
 
-    <script>
-        const cart = JSON.parse(localStorage.getItem('cart')) || [];
+    <p id="empty-message" class="empty-message" hidden>
+        Your cart is empty. Please add some food items.
+    </p>
 
-        // Function to render the cart items in the table
-        function renderCart() {
-            const cartItemsContainer = document.getElementById('cart-items');
-            let grandTotal = 0;
+    <a href="index.html" class="btn">Continue Shopping</a>
 
-            // Clear previous cart items
-            cartItemsContainer.innerHTML = '';
+    <button class="btn" id="proceed-to-checkout">
+        Proceed to Checkout
+    </button>
 
-            cart.forEach(item => {
-                const itemPrice = item.price || 0;
-                const itemQuantity = item.quantity || 1;
-                const itemTotal = itemPrice * itemQuantity;
-                grandTotal += itemTotal;
+</div>
 
-                const itemPriceFormatted = itemPrice.toFixed(2);
-                const itemTotalFormatted = itemTotal.toFixed(2);
+<script>
 
-                const row = document.createElement('tr');
-                row.innerHTML = `
-                    <td>${item.name}</td>
-                    <td><input type="number" class="quantity" value="${itemQuantity}" min="1" data-id="${item._id}"></td>
-                    <td>$${itemPriceFormatted}</td>
-                    <td>$${itemTotalFormatted}</td>
-                    <td><button class="delete-btn" data-id="${item._id}">Delete</button></td>
-                `;
-                cartItemsContainer.appendChild(row);
-            });
+document.addEventListener('DOMContentLoaded', () => {
 
-            document.getElementById('grand-total').innerText = `Grand Total: $${grandTotal.toFixed(2)}`;
+    let cart = JSON.parse(localStorage.getItem('cart')) || [];
 
-            // Add event listeners to the quantity input fields
-            document.querySelectorAll('.quantity').forEach(input => {
-                input.addEventListener('change', (e) => {
-                    const itemId = e.target.getAttribute('data-id');
-                    const newQuantity = parseInt(e.target.value, 10);
-                    updateCartItemQuantity(itemId, newQuantity);
-                    renderCart();
-                });
-            });
+    const cartItemsContainer = document.getElementById('cart-items');
+    const grandTotalElement = document.getElementById('grand-total');
+    const emptyMessage = document.getElementById('empty-message');
+    const checkoutButton = document.getElementById('proceed-to-checkout');
 
-            document.querySelectorAll('.delete-btn').forEach(button => {
-                button.addEventListener('click', (e) => {
-                    const itemId = e.target.getAttribute('data-id');
-                    deleteCartItem(itemId);
-                    renderCart();
-                });
-            });
+    // Save cart to localStorage
+    function saveCart() {
+        localStorage.setItem('cart', JSON.stringify(cart));
+    }
+
+    // Render cart items
+    function renderCart() {
+
+        cartItemsContainer.innerHTML = '';
+
+        let grandTotal = 0;
+
+        if (cart.length === 0) {
+
+            emptyMessage.hidden = false;
+            checkoutButton.disabled = true;
+            checkoutButton.style.opacity = '0.5';
+
+        } else {
+
+            emptyMessage.hidden = true;
+            checkoutButton.disabled = false;
+            checkoutButton.style.opacity = '1';
+
         }
 
-        function updateCartItemQuantity(itemId, newQuantity) {
-            const item = cart.find(cartItem => cartItem._id === itemId);
-            if (item && newQuantity > 0) {
+        cart.forEach(item => {
+
+            const itemPrice = Number(item.price) || 0;
+            const itemQuantity = Number(item.quantity) || 1;
+            const itemTotal = itemPrice * itemQuantity;
+
+            grandTotal += itemTotal;
+
+            const row = document.createElement('tr');
+
+            const nameCell = document.createElement('td');
+            nameCell.textContent = item.name || 'Unknown item';
+
+            const quantityCell = document.createElement('td');
+
+            const quantityInput = document.createElement('input');
+            quantityInput.type = 'number';
+            quantityInput.className = 'quantity';
+            quantityInput.min = '1';
+            quantityInput.step = '1';
+            quantityInput.value = itemQuantity;
+
+            quantityInput.addEventListener('change', () => {
+
+                const newQuantity = Number(quantityInput.value);
+
+                if (!Number.isInteger(newQuantity) || newQuantity < 1) {
+                    alert('Please enter a valid quantity.');
+                    renderCart();
+                    return;
+                }
+
                 item.quantity = newQuantity;
-                localStorage.setItem('cart', JSON.stringify(cart));
-            }
-        }
 
-        function deleteCartItem(itemId) {
-            const updatedCart = cart.filter(item => item._id !== itemId);
-            localStorage.setItem('cart', JSON.stringify(updatedCart));
-            cart.length = 0;
-            updatedCart.forEach(item => cart.push(item));
-        }
+                saveCart();
+                renderCart();
 
-        // Add event listener to the "Proceed to Checkout" button
-        document.getElementById('proceed-to-checkout').addEventListener('click', () => {
-            if (cart.length === 0) {
-                alert('Your cart is empty!');
-                return;
-            }
-            // Save the cart data to localStorage (if not already)
-            localStorage.setItem('cart', JSON.stringify(cart));
-            window.location.href = 'checkout.html';  // Redirect to checkout page
+            });
+
+            quantityCell.appendChild(quantityInput);
+
+            const priceCell = document.createElement('td');
+            priceCell.textContent = `$${itemPrice.toFixed(2)}`;
+
+            const totalCell = document.createElement('td');
+            totalCell.textContent = `$${itemTotal.toFixed(2)}`;
+
+            const actionCell = document.createElement('td');
+
+            const deleteButton = document.createElement('button');
+            deleteButton.className = 'delete-btn';
+            deleteButton.textContent = 'Delete';
+
+            deleteButton.addEventListener('click', () => {
+
+                cart = cart.filter(
+                    cartItem => cartItem._id !== item._id
+                );
+
+                saveCart();
+                renderCart();
+
+            });
+
+            actionCell.appendChild(deleteButton);
+
+            row.appendChild(nameCell);
+            row.appendChild(quantityCell);
+            row.appendChild(priceCell);
+            row.appendChild(totalCell);
+            row.appendChild(actionCell);
+
+            cartItemsContainer.appendChild(row);
+
         });
 
-        renderCart();
-    </script>
+        grandTotalElement.textContent =
+            `Grand Total: $${grandTotal.toFixed(2)}`;
+
+    }
+
+    // Proceed to checkout
+    checkoutButton.addEventListener('click', () => {
+
+        if (cart.length === 0) {
+            alert('Your cart is empty!');
+            return;
+        }
+
+        saveCart();
+
+        window.location.href = 'checkout.html';
+
+    });
+
+    // Initial cart display
+    renderCart();
+
+});
+
+</script>
+
 </body>
 </html>
