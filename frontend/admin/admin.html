@@ -28,7 +28,6 @@
 
 <body>
 
-    <!-- Navbar -->
     <nav class="navbar">
         <div class="navbar-left">
             <a href="/" class="logo">Restaurant Logo</a>
@@ -40,7 +39,6 @@
         </div>
     </nav>
 
-    <!-- Orders Section -->
     <div class="container">
 
         <h1>All Orders</h1>
@@ -60,8 +58,7 @@
                 </tr>
             </thead>
 
-            <tbody id="orders-body">
-            </tbody>
+            <tbody id="orders-body"></tbody>
 
         </table>
 
@@ -71,7 +68,12 @@
 
     <script>
 
-        // Safely escape text before inserting into HTML
+        // Automatically select correct backend URL
+        const API_BASE = window.location.hostname === 'localhost'
+            ? 'http://localhost:4000'
+            : '';
+
+        // Escape HTML
         function escapeHTML(value) {
             return String(value ?? '').replace(/[&<>"']/g, char => ({
                 '&': '&amp;',
@@ -82,7 +84,8 @@
             })[char]);
         }
 
-        document.addEventListener('DOMContentLoaded', async () => {
+        // Fetch all orders
+        async function fetchOrders() {
 
             const token = localStorage.getItem('adminToken');
 
@@ -90,14 +93,14 @@
             const message = document.getElementById('orders-message');
 
             if (!token) {
-                message.textContent = 'Admin login token not found. Please login again.';
+                message.textContent =
+                    'Admin login token not found. Please login again.';
                 return;
             }
 
             try {
 
-                // Fetch all orders from backend
-                const response = await fetch('http://localhost:4000/orders', {
+                const response = await fetch(`${API_BASE}/orders`, {
                     method: 'GET',
                     headers: {
                         'Content-Type': 'application/json',
@@ -110,42 +113,45 @@
                 console.log('Orders API response:', data);
 
                 if (!response.ok || !data.success) {
-                    message.textContent = data.error || data.message ||
-                        `Failed to load orders. HTTP ${response.status}`;
-                    return;
+                    throw new Error(
+                        data.error ||
+                        data.message ||
+                        `Failed to load orders. HTTP ${response.status}`
+                    );
                 }
 
                 const orders = data.data;
 
                 if (!Array.isArray(orders)) {
-                    throw new Error('Invalid orders response from backend');
+                    throw new Error('Invalid orders response');
                 }
 
                 ordersBody.innerHTML = '';
 
-                let visibleOrders = 0;
+                const pendingOrders = orders.filter(
+                    order => order.status !== 'Delivered'
+                );
 
-                orders.forEach(order => {
+                if (pendingOrders.length === 0) {
+                    message.textContent = 'No pending orders available.';
+                    message.style.color = 'green';
+                    return;
+                }
 
-                    // Hide delivered orders
-                    if (order.status === 'Delivered') {
-                        return;
-                    }
+                message.textContent = '';
 
-                    visibleOrders++;
+                pendingOrders.forEach(order => {
 
                     const row = document.createElement('tr');
 
-                    // Safely get customer name
                     const customerName =
                         order.customer?.name || 'Unknown Customer';
 
-                    // Safely get order items
                     const orderItems = Array.isArray(order.orderItems)
                         ? order.orderItems
                         : [];
 
-                    let itemsHtml = '';
+                    let itemsHTML = '';
 
                     orderItems.forEach(orderItem => {
 
@@ -154,48 +160,47 @@
 
                         const quantity = orderItem.quantity || 0;
 
-                        itemsHtml += `
+                        itemsHTML += `
                             ${escapeHTML(itemName)}
                             (x${escapeHTML(quantity)})<br>
                         `;
-
                     });
 
-                    if (!itemsHtml) {
-                        itemsHtml = 'No items found';
+                    if (!itemsHTML) {
+                        itemsHTML = 'No items found';
                     }
 
-                    const isCooked = order.status === 'Cooked';
+                    const orderId = escapeHTML(order._id);
 
                     row.innerHTML = `
-                        <td>${escapeHTML(order._id)}</td>
+                        <td>${orderId}</td>
 
                         <td>${escapeHTML(customerName)}</td>
 
                         <td>${escapeHTML(order.tableNumber ?? 'N/A')}</td>
 
-                        <td id="status-${escapeHTML(order._id)}">
+                        <td class="order-status">
                             ${escapeHTML(order.status || 'Pending')}
                         </td>
 
-                        <td>${itemsHtml}</td>
+                        <td>${itemsHTML}</td>
 
                         <td>
                             <button
-                                class="action-btn"
-                                onclick="markCooked('${escapeHTML(order._id)}')">
+                                class="action-btn cooked-btn"
+                                data-id="${orderId}">
                                 Mark as Cooked
                             </button>
 
                             <button
-                                class="action-btn"
-                                onclick="markDelivered('${escapeHTML(order._id)}')">
+                                class="action-btn delivered-btn"
+                                data-id="${orderId}">
                                 Mark as Delivered
                             </button>
                         </td>
                     `;
 
-                    if (isCooked) {
+                    if (order.status === 'Cooked') {
                         row.classList.add('cooked-order');
                     }
 
@@ -203,119 +208,98 @@
 
                 });
 
-                if (visibleOrders === 0) {
-                    message.textContent = 'No pending orders available.';
-                    message.style.color = 'green';
-                } else {
-                    message.textContent = '';
+            } catch (error) {
+
+                console.error('Error fetching orders:', error);
+
+                message.textContent = error.message ||
+                    'An error occurred while fetching orders.';
+
+            }
+        }
+
+
+        // Update order status
+        async function updateOrderStatus(orderId, status) {
+
+            const token = localStorage.getItem('adminToken');
+
+            if (!token) {
+                alert('Admin login token not found. Please login again.');
+                return;
+            }
+
+            try {
+
+                const response = await fetch(
+                    `${API_BASE}/orders/${encodeURIComponent(orderId)}`,
+                    {
+                        method: 'PATCH',
+
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Authorization': `Bearer ${token}`
+                        },
+
+                        body: JSON.stringify({
+                            status: status
+                        })
+                    }
+                );
+
+                const data = await response.json();
+
+                if (!response.ok || !data.success) {
+                    throw new Error(
+                        data.error ||
+                        data.message ||
+                        'Failed to update order status'
+                    );
                 }
+
+                alert(`Order marked as ${status}.`);
+
+                // Refresh the orders list
+                fetchOrders();
 
             } catch (error) {
 
-                console.error('Error fetching or displaying orders:', error);
+                console.error('Error updating order:', error);
 
-                message.textContent =
-                    'An error occurred while fetching orders. Check browser console.';
+                alert(error.message ||
+                    'An error occurred while updating order status.');
 
             }
+        }
+
+
+        // Handle order action buttons
+        document.getElementById('orders-body')
+            .addEventListener('click', event => {
+
+                const orderId = event.target.dataset.id;
+
+                if (!orderId) {
+                    return;
+                }
+
+                if (event.target.classList.contains('cooked-btn')) {
+                    updateOrderStatus(orderId, 'Cooked');
+                }
+
+                if (event.target.classList.contains('delivered-btn')) {
+                    updateOrderStatus(orderId, 'Delivered');
+                }
+
+            });
+
+
+        // Load orders when page opens
+        document.addEventListener('DOMContentLoaded', () => {
+
+            fetchOrders();
 
         });
-
-
-        // Mark order as Cooked
-        async function markCooked(orderId) {
-
-            try {
-
-                const response = await fetch(
-                    `http://localhost:4000/orders/${orderId}`,
-                    {
-                        method: 'PATCH',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            'Authorization':
-                                `Bearer ${localStorage.getItem('adminToken')}`
-                        },
-                        body: JSON.stringify({
-                            status: 'Cooked'
-                        })
-                    }
-                );
-
-                const data = await response.json();
-
-                if (response.ok && data.success) {
-
-                    document.getElementById(`status-${orderId}`)
-                        .textContent = 'Cooked';
-
-                    const row = document.getElementById(`status-${orderId}`)
-                        .closest('tr');
-
-                    row.classList.add('cooked-order');
-
-                    alert('Order marked as Cooked');
-
-                } else {
-
-                    alert(data.error || 'Failed to update order status');
-
-                }
-
-            } catch (error) {
-
-                console.error('Error updating order:', error);
-
-                alert('An error occurred while updating order status.');
-
-            }
-
-        }
-
-
-        // Mark order as Delivered
-        async function markDelivered(orderId) {
-
-            try {
-
-                const response = await fetch(
-                    `http://localhost:4000/orders/${orderId}`,
-                    {
-                        method: 'PATCH',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            'Authorization':
-                                `Bearer ${localStorage.getItem('adminToken')}`
-                        },
-                        body: JSON.stringify({
-                            status: 'Delivered'
-                        })
-                    }
-                );
-
-                const data = await response.json();
-
-                if (response.ok && data.success) {
-
-                    alert('Order marked as Delivered');
-
-                    window.location.reload();
-
-                } else {
-
-                    alert(data.error || 'Failed to update order status');
-
-                }
-
-            } catch (error) {
-
-                console.error('Error updating order:', error);
-
-                alert('An error occurred while updating order status.');
-
-            }
-
-        }
 
     </script>
 
