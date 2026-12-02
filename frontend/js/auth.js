@@ -1,102 +1,115 @@
+
 document.addEventListener('DOMContentLoaded', () => {
+
+    // Automatically select the correct backend URL
+    const API_BASE = window.location.hostname === 'localhost'
+        ? 'http://localhost:4000'
+        : '';
+
     const loginForm = document.getElementById('login-form');
     const signupForm = document.getElementById('signup-form');
-    if(loginForm){
+
+    // =========================
+    // LOGIN
+    // =========================
+    if (loginForm) {
         loginForm.addEventListener('submit', async (e) => {
             e.preventDefault();
 
-            const phone = document.getElementById('login-phone').value;
+            const phone = document.getElementById('login-phone').value.trim();
             const password = document.getElementById('login-password').value;
 
-            // Validate form fields
             if (!phone || !password) {
                 alert('Please fill in all fields.');
                 return;
             }
 
-            // Disable submit button while waiting for response
-            const loginButton = document.querySelector('#login-form button');
-            loginButton.disabled = true;
+            const loginButton = loginForm.querySelector('button');
+            if (loginButton) loginButton.disabled = true;
 
             try {
-                // Send login request to the backend
-                const response = await fetch('http://localhost:4000/auth/login', {
+                const response = await fetch(`${API_BASE}/auth/login`, {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
                     body: JSON.stringify({ phone, password })
                 });
 
                 const data = await response.json();
 
                 if (response.ok) {
-                    
+                    if (!data.token) {
+                        alert('Login successful, but authentication token was not received.');
+                        return;
+                    }
+
                     localStorage.setItem('token', data.token);
                     localStorage.setItem('user', JSON.stringify(data.existingUser));
-                    // Redirect to the home page or dashboard
+
                     window.location.href = 'index.html';
+
                 } else {
-                    // Handle login errors
-                    alert(data.message || 'Login failed. Please try again.');
+                    alert(data.message || data.error || 'Login failed. Please try again.');
                 }
+
             } catch (error) {
                 console.error('Error during login:', error);
-                alert('An error occurred. Please try again later.');
+                alert('Unable to connect to the server. Please try again.');
             } finally {
-                // Re-enable submit button
-                loginButton.disabled = false;
+                if (loginButton) loginButton.disabled = false;
             }
-
-            // Reset form fields after submission
-            document.getElementById('login-form').reset();
         });
     }
 
-    if(signupForm){
+    // =========================
+    // SIGNUP
+    // =========================
+    if (signupForm) {
         signupForm.addEventListener('submit', async (e) => {
             e.preventDefault();
 
-            const username = document.getElementById('username').value;
-            const number = document.getElementById('number').value;
+            const username = document.getElementById('username').value.trim();
+            const number = document.getElementById('number').value.trim();
             const password = document.getElementById('password').value;
 
-            // Validate form fields
             if (!username || !number || !password) {
                 alert('Please fill in all fields.');
                 return;
             }
 
-            // Disable submit button while waiting for response
-            const signupButton = document.querySelector('#signup-form button');
-            signupButton.disabled = true;
+            const signupButton = signupForm.querySelector('button');
+            if (signupButton) signupButton.disabled = true;
 
             try {
-                // Send sign-up request to the backend
-                const response = await fetch('http://localhost:4000/auth/signup', {
+                const response = await fetch(`${API_BASE}/auth/signup`, {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ name: username, phone: number, password })
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        name: username,
+                        phone: number,
+                        password
+                    })
                 });
 
                 const data = await response.json();
 
                 if (response.ok) {
-                    // On successful sign-up, redirect to the login page
                     alert('Account created successfully! Please login.');
                     window.location.href = 'login.html';
                 } else {
-                    // Handle sign-up errors
-                    alert(data.message || 'Sign up failed. Please try again.');
+                    alert(data.message || data.error || 'Sign up failed. Please try again.');
                 }
+
             } catch (error) {
                 console.error('Error during sign-up:', error);
-                alert('An error occurred. Please try again later.');
+                alert('Unable to connect to the server. Please try again.');
             } finally {
-                // Re-enable submit button
-                signupButton.disabled = false;
+                if (signupButton) signupButton.disabled = false;
             }
-
-            // Reset form fields after submission
-            document.getElementById('signup-form').reset();
         });
     }
+
 });
