@@ -1,28 +1,33 @@
 
 const express = require('express');
 const router = express.Router();
+
 const Item = require('../models/items');
 const Cart = require('../models/cart');
 const Order = require('../models/orders');
+
 const adminAuthenticate = require('../middleware/adminauth');
 const authenticate = require('../middleware/auth');
+
 const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
 
-// Image upload directory
+// =====================================
+// IMAGE UPLOAD CONFIGURATION
+// =====================================
+
 const uploadDir = path.join(__dirname, '../uploads');
 
-// Create uploads folder automatically if it doesn't exist
 if (!fs.existsSync(uploadDir)) {
     fs.mkdirSync(uploadDir, { recursive: true });
 }
 
-// Multer storage configuration
 const storage = multer.diskStorage({
     destination: function (req, file, cb) {
         cb(null, uploadDir);
     },
+
     filename: function (req, file, cb) {
         const safeName = path.basename(file.originalname);
         cb(null, Date.now() + '-' + safeName);
@@ -32,13 +37,22 @@ const storage = multer.diskStorage({
 const upload = multer({ storage: storage });
 
 
-// Get all items (menu)
+// =====================================
+// GET ALL ITEMS (EXISTING ROUTE)
+// =====================================
+
 router.get('/', async (req, res) => {
     try {
         const itemList = await Item.find();
-        res.json({ success: true, data: itemList });
+
+        res.json({
+            success: true,
+            data: itemList
+        });
+
     } catch (error) {
         console.error(error);
+
         res.status(500).json({
             success: false,
             error: 'Failed to fetch items'
@@ -47,16 +61,48 @@ router.get('/', async (req, res) => {
 });
 
 
-// Route to get all orders for admin
+// =====================================
+// GET ALL MENU ITEMS (NEW ROUTE)
+// =====================================
+
+router.get('/items', async (req, res) => {
+    try {
+        const itemList = await Item.find();
+
+        res.json({
+            success: true,
+            data: itemList
+        });
+
+    } catch (error) {
+        console.error('Error fetching items:', error);
+
+        res.status(500).json({
+            success: false,
+            error: 'Failed to fetch items'
+        });
+    }
+});
+
+
+// =====================================
+// GET ALL ORDERS FOR ADMIN
+// =====================================
+
 router.get('/orders', async (req, res) => {
     try {
         const orders = await Order.find()
             .populate('customer')
             .populate('orderItems.item');
 
-        res.json({ success: true, data: orders });
+        res.json({
+            success: true,
+            data: orders
+        });
+
     } catch (err) {
         console.error(err);
+
         res.status(500).json({
             success: false,
             error: 'Failed to fetch orders'
@@ -65,24 +111,24 @@ router.get('/orders', async (req, res) => {
 });
 
 
-// Add item (Admin only)
+// =====================================
+// ADD ITEM (ADMIN ONLY)
+// =====================================
+
 router.post('/', adminAuthenticate, upload.single('image'), async (req, res) => {
     try {
         const { name, price, description } = req.body;
 
-        // Store image URL path instead of local filesystem path
         const image = req.file
             ? `/uploads/${req.file.filename}`
             : null;
 
-        // Validation for required fields
         if (!name || !price || !description) {
             return res.status(400).json({
                 message: 'Name, price, and description are required.'
             });
         }
 
-        // Create a new item in the database
         const newItem = new Item({
             name,
             price,
@@ -99,6 +145,7 @@ router.post('/', adminAuthenticate, upload.single('image'), async (req, res) => 
 
     } catch (error) {
         console.error(error);
+
         res.status(500).json({
             success: false,
             error: 'Failed to add item'
@@ -107,17 +154,24 @@ router.post('/', adminAuthenticate, upload.single('image'), async (req, res) => 
 });
 
 
-// Get cart (User only)
+// =====================================
+// GET CART (USER ONLY)
+// =====================================
+
 router.get('/cart', authenticate, async (req, res) => {
     try {
         const userCart = await Cart.findOne({
             user: req.user._id
         }).populate('items.item');
 
-        res.json({ success: true, data: userCart });
+        res.json({
+            success: true,
+            data: userCart
+        });
 
     } catch (error) {
         console.error(error);
+
         res.status(500).json({
             success: false,
             error: 'Failed to fetch cart'
@@ -126,7 +180,10 @@ router.get('/cart', authenticate, async (req, res) => {
 });
 
 
-// Add item to cart (User only)
+// =====================================
+// ADD ITEM TO CART (USER ONLY)
+// =====================================
+
 router.post('/cart', authenticate, async (req, res) => {
     try {
         const { itemId, quantity } = req.body;
@@ -157,6 +214,7 @@ router.post('/cart', authenticate, async (req, res) => {
                 items: [{ item: itemId, quantity }],
                 total: item.price * quantity
             });
+
         } else {
             const existingItemIndex = userCart.items.findIndex(
                 cartItem => cartItem.item.toString() === itemId
@@ -164,6 +222,7 @@ router.post('/cart', authenticate, async (req, res) => {
 
             if (existingItemIndex >= 0) {
                 userCart.items[existingItemIndex].quantity += quantity;
+
             } else {
                 userCart.items.push({
                     item: itemId,
@@ -176,10 +235,14 @@ router.post('/cart', authenticate, async (req, res) => {
 
         await userCart.save();
 
-        res.json({ success: true, data: userCart });
+        res.json({
+            success: true,
+            data: userCart
+        });
 
     } catch (err) {
         console.error(err);
+
         res.status(500).json({
             success: false,
             error: 'Something went wrong'
@@ -188,7 +251,10 @@ router.post('/cart', authenticate, async (req, res) => {
 });
 
 
-// Create order (User only)
+// =====================================
+// CREATE ORDER (USER ONLY)
+// =====================================
+
 router.post('/order', authenticate, async (req, res) => {
     try {
         const { items, total, tableNumber } = req.body;
@@ -202,13 +268,14 @@ router.post('/order', authenticate, async (req, res) => {
 
         await order.save();
 
-        // Clear the cart after placing the order
-        // await Cart.findOneAndDelete({ user: req.user._id });
-
-        res.json({ success: true, data: order });
+        res.json({
+            success: true,
+            data: order
+        });
 
     } catch (err) {
         console.error(err);
+
         res.status(500).json({
             success: false,
             error: 'Failed to create order'
@@ -217,17 +284,24 @@ router.post('/order', authenticate, async (req, res) => {
 });
 
 
-// Get orders (User only)
+// =====================================
+// GET USER ORDERS
+// =====================================
+
 router.get('/order', authenticate, async (req, res) => {
     try {
         const orders = await Order.find({
             customer: req.user._id
         }).populate('items.item');
 
-        res.json({ success: true, data: orders });
+        res.json({
+            success: true,
+            data: orders
+        });
 
     } catch (err) {
         console.error(err);
+
         res.status(500).json({
             success: false,
             error: 'Failed to fetch orders'
@@ -236,7 +310,10 @@ router.get('/order', authenticate, async (req, res) => {
 });
 
 
-// Update order status (Cooked / Delivered)
+// =====================================
+// UPDATE ORDER STATUS (ADMIN ONLY)
+// =====================================
+
 router.patch('/orders/:id', adminAuthenticate, async (req, res) => {
     try {
         const { status } = req.body;
@@ -260,12 +337,17 @@ router.patch('/orders/:id', adminAuthenticate, async (req, res) => {
         }
 
         order.status = status;
+
         await order.save();
 
-        res.json({ success: true, data: order });
+        res.json({
+            success: true,
+            data: order
+        });
 
     } catch (err) {
         console.error(err);
+
         res.status(500).json({
             success: false,
             error: 'Failed to update order status'
@@ -274,34 +356,35 @@ router.patch('/orders/:id', adminAuthenticate, async (req, res) => {
 });
 
 
-// Get item by ID
+// =====================================
+// GET ITEM BY ID
+// Keep this route at the bottom
+// =====================================
+
 router.get('/:id', authenticate, async (req, res) => {
     try {
-        const item = await Item.findById({
-            _id: req.params.id
-        });
+        const item = await Item.findById(req.params.id);
 
-        res.json({ success: true, data: item });
+        if (!item) {
+            return res.status(404).json({
+                success: false,
+                error: 'Item not found'
+            });
+        }
+
+        res.json({
+            success: true,
+            data: item
+        });
 
     } catch (error) {
         console.error(error);
+
         res.status(500).json({
             success: false,
             error: 'Failed to fetch item'
         });
     }
 });
-
-
-// Delete order (Admin only, when order is delivered)
-// router.delete('/order/:id', adminAuthenticate, async (req, res) => {
-//     try {
-//         await Order.findByIdAndRemove(req.params.id);
-//         res.json({ success: true, message: 'Order deleted successfully' });
-//     } catch (err) {
-//         console.error(err);
-//         res.status(500).json({ success: false, error: 'Failed to delete order' });
-//     }
-// });
 
 module.exports = router;

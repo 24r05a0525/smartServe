@@ -21,11 +21,10 @@ document.addEventListener('DOMContentLoaded', () => {
     // Fetch all menu items
     async function fetchItems() {
         try {
-            const response = await fetch(`${API_BASE}/`, {
+            const response = await fetch(`${API_BASE}/items`, {
                 method: 'GET',
                 headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${token || ''}`
+                    'Content-Type': 'application/json'
                 }
             });
 
@@ -61,9 +60,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
             let imageUrl = '';
 
-            // Check whether a custom food image exists
             const foodName = (item.name || '').trim().toLowerCase();
 
+            // Use custom food images
             if (foodImages[foodName]) {
 
                 imageUrl = `${API_BASE}/uploads/${foodImages[foodName]}`;
@@ -167,7 +166,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         .then(data => {
 
-            if (data.success) {
+            if (data.success && data.data) {
 
                 const item = data.data;
 
