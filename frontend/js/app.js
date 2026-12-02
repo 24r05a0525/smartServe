@@ -1,5 +1,11 @@
 
 document.addEventListener('DOMContentLoaded', () => {
+
+    // Automatically select the correct backend URL
+    const API_BASE = window.location.hostname === 'localhost'
+        ? 'http://localhost:4000'
+        : '';
+
     const itemsContainer = document.getElementById('items-container');
     const cart = JSON.parse(localStorage.getItem('cart')) || [];
     const token = localStorage.getItem('token');
@@ -15,13 +21,17 @@ document.addEventListener('DOMContentLoaded', () => {
     // Fetch all menu items
     async function fetchItems() {
         try {
-            const response = await fetch('http://localhost:4000', {
+            const response = await fetch(`${API_BASE}/`, {
                 method: 'GET',
                 headers: {
                     'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${token}`
+                    'Authorization': `Bearer ${token || ''}`
                 }
             });
+
+            if (!response.ok) {
+                throw new Error(`Failed to fetch items: ${response.status}`);
+            }
 
             const data = await response.json();
 
@@ -52,11 +62,11 @@ document.addEventListener('DOMContentLoaded', () => {
             let imageUrl = '';
 
             // Check whether a custom food image exists
-            const foodName = item.name.trim().toLowerCase();
+            const foodName = (item.name || '').trim().toLowerCase();
 
             if (foodImages[foodName]) {
 
-                imageUrl = `http://localhost:4000/uploads/${foodImages[foodName]}`;
+                imageUrl = `${API_BASE}/uploads/${foodImages[foodName]}`;
 
             } else if (item.image) {
 
@@ -67,7 +77,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 imageUrl = item.image.startsWith('http')
                     ? item.image
-                    : `http://localhost:4000/${imagePath}`;
+                    : `${API_BASE}/${imagePath}`;
             }
 
             return `
@@ -91,7 +101,7 @@ document.addEventListener('DOMContentLoaded', () => {
                             </h5>
 
                             <p class="card-text">
-                                ${item.description}
+                                ${item.description || ''}
                             </p>
 
                             <p class="card-text">
@@ -137,15 +147,23 @@ document.addEventListener('DOMContentLoaded', () => {
     // Add item to cart
     function addToCart(itemId) {
 
-        fetch(`http://localhost:4000/${itemId}`, {
+        fetch(`${API_BASE}/${encodeURIComponent(itemId)}`, {
             method: 'GET',
             headers: {
                 'Content-Type': 'application/json',
-                'Authorization': `Bearer ${token}`
+                'Authorization': `Bearer ${token || ''}`
             }
         })
 
-        .then(response => response.json())
+        .then(response => {
+
+            if (!response.ok) {
+                throw new Error(`Failed to fetch item: ${response.status}`);
+            }
+
+            return response.json();
+
+        })
 
         .then(data => {
 
@@ -192,6 +210,8 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // Load menu items
-    fetchItems();
+    if (itemsContainer) {
+        fetchItems();
+    }
 
 });
